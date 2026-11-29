@@ -1,0 +1,45 @@
+# Secrets & Environment
+.env
+*.env
+backend/.env
+frontend/.env
+!.env.example
+!backend/.env.example
+!frontend/.env.example
+secrets.py
+config_secret.py
+
+# Python / Django
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+*.sqlite3
+*.log
+backend/logs/*.log
+backend/staticfiles/
+.venv/
+venv/
+env/
+
+# Node / Vite
+frontend/node_modules/
+frontend/dist/
+
+# Jupyter & ML Cache
+.ipynb_checkpoints/
+*.pkl
+*.npy
+*.index
+models/
+embeddings/
+.cache/
+sentence_transformers/
+sample_papers/*.pdf
+
+# OS / IDE
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
