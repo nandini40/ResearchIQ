@@ -1,150 +1,49 @@
-# 🔬 ResearchIQ — AI-Powered Research Paper Assistant
+# ResearchIQ
 
-> Long research papers take time to read. ResearchIQ answers your questions from them — by **meaning**, not just keywords.
+Full-stack AI Research Paper Assistant (React + Vite frontend on GitHub Pages, Django + DRF + PostgreSQL + Redis + DSPy + Gemini backend on GCP Always Free `e2-micro`).
 
-[![Python](https://img.shields.io/badge/Python-3.10%2B-blue?logo=python)](https://python.org)
-[![DSPy](https://img.shields.io/badge/DSPy-2.4%2B-orange)](https://dspy-docs.vercel.app/)
-[![Gemini](https://img.shields.io/badge/Google%20Gemini-1.5%20Flash-blueviolet?logo=google)](https://ai.google.dev/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+## Zero-Cost Architecture
 
----
+- **Frontend:** React (Vite) static site deployed to **GitHub Pages** (`https://nandini40.github.io/ResearchIQ/`).
+- **Backend:** Django + Gunicorn + PostgreSQL + Redis (`appendonly yes`) running in Docker Compose on a single GCP Always Free `e2-micro` VM (1 GB RAM).
+- **AI Engine:** PyPDF text extraction, Sentence Transformers (`all-MiniLM-L6-v2`) + FAISS semantic search, DSPy `ChainOfThought` + Google Gemini (`gemini-3.8-flash`).
+- **Security:** Time-based Admin login (`HHMM`, `hmac.compare_digest`), short-lived JWTs (`HS256`), Redis exponential brute-force lockout, DRF serializer input whitelisting, strict CORS/CSP headers, and atomic credit deduction (`redis.lock` + `select_for_update()`).
 
-## 💡 How It Works
+## Deploy Backend (GCP Always Free `e2-micro`)
 
-```
-PDF  ──► Text Extraction (PyPDF)
-          │
-          ▼
-     Text Chunking (sliding window / paragraph)
-          │
-          ▼
-     Dense Embeddings (Sentence Transformers)
-          │
-          ▼
-     FAISS Vector Index
-          │
-    ┌─────┴──────┐
-    │  User asks │
-    └─────┬──────┘
-          ▼
-     Semantic Search  ──► Top-K Passages
-          │
-          ▼
-     DSPy ChainOfThought + Gemini  ──► Grounded Answer
-```
-
-| Step | Technology |
-|------|------------|
-| PDF Parsing | [PyPDF](https://pypdf.readthedocs.io/) |
-| Text Chunking | Custom sliding-window + paragraph splitter |
-| Embeddings | [Sentence Transformers](https://www.sbert.net/) (`all-MiniLM-L6-v2`) |
-| Vector Search | [FAISS](https://github.com/facebookresearch/faiss) (`IndexFlatIP`) |
-| LLM Pipeline | [DSPy](https://dspy-docs.vercel.app/) `ChainOfThought` |
-| LLM Backend | [Google Gemini 1.5 Flash](https://ai.google.dev/) |
-
----
-
-## 🗂️ Project Structure
-
-```
-ResearchIQ/
-├── src/
-│   ├── pdf_processor.py   # PDF text extraction & metadata
-│   ├── chunker.py         # Text chunking strategies
-│   ├── embedder.py        # Sentence Transformer embeddings + FAISS
-│   ├── qa_pipeline.py     # DSPy + Gemini QA & summarization modules
-│   └── researchiq.py      # Main entry-point & CLI
-├── notebooks/
-│   └── ResearchIQ.ipynb   # Interactive walkthrough (Colab-ready)
-├── sample_papers/         # Drop your PDFs here
-├── requirements.txt
-└── README.md
-```
-
----
-
-## 🚀 Quick Start
-
-### 1. Clone & Install
 ```bash
+gcloud compute instances create researchiq-vm \
+  --zone=us-central1-a \
+  --machine-type=e2-micro \
+  --image-family=ubuntu-2404-lts-amd64 \
+  --image-project=ubuntu-os-cloud \
+  --boot-disk-size=30GB \
+  --tags=http-server,https-server
+
+gcloud compute firewall-rules create allow-researchiq-8000 \
+  --allow=tcp:8000 --target-tags=http-server
+
+gcloud compute ssh researchiq-vm --zone=us-central1-a
+sudo fallocate -l 1G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER && newgrp docker
+
 git clone https://github.com/nandini40/ResearchIQ.git
 cd ResearchIQ
-pip install -r requirements.txt
+cp backend/.env.example backend/.env
+# Set SECRET_KEY, JWT_SECRET_KEY, GEMINI_API_KEY, DB_PASSWORD, ALLOWED_HOSTS in backend/.env
+docker compose up -d --build
+docker compose exec backend python manage.py makemigrations accounts credits papers
+docker compose exec backend python manage.py migrate
+docker compose exec backend python manage.py createsuperuser
 ```
 
-### 2. Set Your Gemini API Key
-Get a free key at [Google AI Studio](https://aistudio.google.com/).
+## Deploy Frontend (GitHub Pages)
+
 ```bash
-# Linux / macOS
-export GEMINI_API_KEY="your_key_here"
-
-# Windows (PowerShell)
-$env:GEMINI_API_KEY = "your_key_here"
+cd frontend
+cp .env.example .env
+# Set VITE_API_URL=http://<YOUR_GCP_VM_IP>:8000 (or your HTTPS domain) in .env
+npm install
+npm run deploy
 ```
-
-### 3. Run the CLI
-```bash
-cd src
-python researchiq.py ../sample_papers/your_paper.pdf
-```
-
-### 4. Or Open the Notebook
-Open `notebooks/ResearchIQ.ipynb` in **Google Colab** or locally with Jupyter:
-```bash
-jupyter notebook notebooks/ResearchIQ.ipynb
-```
-
----
-
-## 🐍 Python API
-
-```python
-from src.researchiq import ResearchIQ
-
-riq = ResearchIQ(gemini_api_key="YOUR_KEY")
-riq.load_paper("paper.pdf")
-
-# Ask anything
-result = riq.ask("What is the main contribution of this paper?")
-print(result["answer"])
-print(result["source_hint"])
-
-# Summarize
-summary = riq.summarize()
-print(summary)
-```
-
----
-
-## 🧠 Key Design Decisions
-
-- **Semantic Search over Keyword Search** — Sentence Transformer embeddings find relevant passages even when exact words don't match.
-- **DSPy for structured LLM pipelines** — `ChainOfThought` signatures produce grounded, verifiable answers instead of hallucinations.
-- **Overlapping chunks** — 10% word overlap between chunks prevents important content from falling on chunk boundaries.
-- **L2-normalised embeddings** — Enables cosine similarity via FAISS's fast inner-product search (`IndexFlatIP`).
-
----
-
-## 📚 Tech Stack
-
-`Python` · `Google Gemini` · `DSPy` · `Sentence Transformers` · `FAISS` · `PyPDF` · `NumPy`
-
----
-
-## 🛣️ Roadmap
-
-- [ ] Gradio / Streamlit web UI
-- [ ] Multi-document reasoning
-- [ ] Citation-aware summarization
-- [ ] Fine-tuned DSPy optimizers (MIPROv2)
-- [ ] Export answers to PDF / Markdown
-
----
-
-## 📄 License
-
-MIT License — see [LICENSE](LICENSE).
-
----
-
-> **Takeaway:** AI Engineering is not just prompts. It's building and connecting complete workflows. 🚀
