@@ -65,7 +65,7 @@ export default function LoginPage({ onSuccess }) {
 
         <div className="form-group">
           <label htmlFor="password">
-            {mode === 'admin' ? 'Time Code (HHMM)' : 'Password'}
+            {mode === 'admin' ? 'Password' : 'Password'}
           </label>
           <input
             id="password"
