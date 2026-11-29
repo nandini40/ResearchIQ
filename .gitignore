@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
+.env
+ENV/
+pip-log.txt
+
+# API Keys / Secrets — NEVER commit these!
+.env
+*.env
+secrets.py
+config_secret.py
+
+# Jupyter Notebooks checkpoints
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# Model weights & embeddings cache
+*.pkl
+*.npy
+*.index
+models/
+embeddings/
+.cache/
+sentence_transformers/
+
+# PDFs (usually too large; add specific ones if needed)
+sample_papers/*.pdf
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Distribution
+dist/
+build/
+*.egg-info/
+*.egg
